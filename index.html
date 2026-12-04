@@ -9,6 +9,13 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+window.kkSupabase = window.supabase?.createClient(
+ 'https://jxbinxqyoklegartovae.supabase.co',
+ 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4YmlueHF5b2tsZWdhcnRvdmFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODg2OTQsImV4cCI6MjExMTk2NDY5NH0.3v_T_vcr2UODiOpJO5_lkehITVNxSCj7gLfk9Dxjz_s'
+);
+</script>
 <script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
 <script src="https://unpkg.com/lucide@0.577.0"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -646,6 +653,7 @@ const [bundle,setBundle,bundleFail]=useStored('kk-engine-bundle',{games:INITIAL_
 const [audit,setAudit]=useStored('kk-engine-validation-audit',{},v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{});
 const [tab,setTab]=useState('home'),[period,setPeriod]=useState('50'),[selected,setSelected]=useState(null),[toast,setToast]=useState(null),[settings,setSettings]=useState(false);
 const [letterSeen,setLetterSeen]=useStored('kk-prize-letter-seen',{},v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{});
+const [authUser,setAuthUser]=useState(null),[authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState('signup'),[authEmail,setAuthEmail]=useState(''),[authPassword,setAuthPassword]=useState(''),[authBusy,setAuthBusy]=useState(false),[authMessage,setAuthMessage]=useState(''),[cloudReady,setCloudReady]=useState(false);
 const [prizeLetter,setPrizeLetter]=useState(null),[letterStage,setLetterStage]=useState('sealed'),[soundEnabled,setSoundEnabled]=useState(true);
 const letterTimer=useRef(null);
 const [storeDetails,setStoreDetails]=useState([]),[storeAgg,setStoreAgg]=useState({}),[selectedRegion,setSelectedRegion]=useState(''),[selectedShop,setSelectedShop]=useState(null);
@@ -675,6 +683,47 @@ const recordResults=useMemo(()=>{const out={};records.forEach(r=>out[r.id]=recor
 const future=rounds.filter(r=>dateOf(r)>new Date()).length,missing=rounds[0]-rounds[rounds.length-1]+1-rounds.length;
 const currentNav=NAV.find(n=>n.id===tab)||NAV[0];
 useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';},[dark]);
+useEffect(()=>{
+ const client=window.kkSupabase;if(!client)return;
+ client.auth.getSession().then(({data})=>setAuthUser(data.session?.user||null));
+ const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{setAuthUser(session?.user||null);});
+ return ()=>subscription.unsubscribe();
+},[]);
+useEffect(()=>{
+ let active=true;setCloudReady(false);
+ if(!authUser)return ()=>{active=false;};
+ (async()=>{
+  try{
+   const {data:row,error}=await window.kkSupabase.from('user_app_data').select('payload').eq('user_id',authUser.id).maybeSingle();
+   if(error)throw error;
+   if(row?.payload){
+    const p=row.payload;
+    if(p.data&&typeof p.data==='object')setData(p.data);
+    if(Array.isArray(p.records))setRecords(p.records);
+    if(Array.isArray(p.saved))setSaved(p.saved);
+    if(Array.isArray(p.experiments))setExperiments(p.experiments);
+    if(p.bundle&&Array.isArray(p.bundle.games))setBundle(p.bundle);
+    if(typeof p.dark==='boolean')setDark(p.dark);
+   }else{
+    const payload={data,records,saved,experiments,bundle,dark};
+    const {error:saveError}=await window.kkSupabase.from('user_app_data').upsert({user_id:authUser.id,payload,updated_at:new Date().toISOString()});
+    if(saveError)throw saveError;
+   }
+   if(active)setCloudReady(true);
+  }catch(e){if(active){setAuthMessage('계정 연결은 됐지만 클라우드 저장소 준비가 필요해요. Supabase SQL 설정을 확인해 주세요.');setCloudReady(false);}}
+ })();
+ return ()=>{active=false;};
+},[authUser?.id]);
+useEffect(()=>{
+ if(!authUser||!cloudReady)return;
+ const timer=setTimeout(async()=>{
+  const payload={data,records,saved,experiments,bundle,dark};
+  const {error}=await window.kkSupabase.from('user_app_data').upsert({user_id:authUser.id,payload,updated_at:new Date().toISOString()});
+  if(error)setAuthMessage('클라우드 저장에 실패했어요. 네트워크와 Supabase 테이블 권한을 확인해 주세요.');
+ },1000);
+ return ()=>clearTimeout(timer);
+},[authUser?.id,cloudReady,data,records,saved,experiments,bundle,dark]);
+
 useEffect(()=>{
  if(prizeLetter)return;
  const eligible=records.filter(r=>data[r.round]&&!letterSeen[String(r.round)]&&match(r.nums,data[r.round]).rank);
@@ -757,6 +806,27 @@ const index=NAV.findIndex(item=>item.id===tab),next=NAV[index+(dx<0?1:-1)];
 if(next)navigate(next.id);
 }
 function cancelSwipe(){swipeStart.current=null;}
+
+async function submitAuth(e){
+ e.preventDefault();setAuthBusy(true);setAuthMessage('');
+ try{
+  const client=window.kkSupabase;if(!client)throw new Error('인증 서비스를 불러오지 못했어요. 페이지를 새로고침해 주세요.');
+  if(authMode==='signup'){
+   const {data,error}=await client.auth.signUp({email:authEmail.trim(),password:authPassword});
+   if(error)throw error;
+   setAuthMessage(data.session?'회원가입과 로그인이 완료됐어요.':'가입 확인 메일을 보냈어요. 이메일에서 인증을 완료해 주세요.');
+  }else{
+   const {error}=await client.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+   if(error)throw error;
+   setAuthOpen(false);setAuthPassword('');setAuthMessage('로그인했어요. 기기 간 데이터 동기화를 준비하고 있어요.');
+  }
+ }catch(e){setAuthMessage(e.message||'인증에 실패했어요.');}
+ finally{setAuthBusy(false);}
+}
+async function signOut(){
+ const {error}=await window.kkSupabase.auth.signOut();
+ if(error)setAuthMessage(error.message);else{setAuthOpen(false);setCloudReady(false);setAuthMessage('로그아웃했어요.');}
+}
 function setRound(r){setSelected(r);setComparison(null);}
 function setConditionField(key,value){setCondition(c=>({...c,[key]:value}));setExact(null);}
 function saveNumbers(games,label='끼끼의 픽',round=bundle.target||nextRound){
@@ -930,7 +1000,7 @@ return <section className="card p-5 md:p-6"><div className="flex items-center ju
 function renderKikkiPickHistory(){
 const picks=records.filter(r=>(r.label||'').trim()==='끼끼의 픽'&&data[r.round]).sort((a,b)=>a.round-b.round);
 if(!picks.length)return <section className="card p-5 md:p-6"><div className="flex justify-between items-center gap-3"><div><p className="text-[10px] muted font-semibold">*끼끼의 픽!*</p><h2 className="font-bold text-base mt-1">끼끼의 픽 기록 분석</h2></div><span className="note">아직 저장된 결과 없음</span></div><p className="note mt-3">회차별 용지의 ‘이번 회차 픽 전체 기록’을 누르면 예측 조합이 저장되고, 해당 회차의 추첨 결과가 입력된 뒤 통계에 반영돼요.</p></section>;
-const byRound={};picks.forEach(r=>{const result=match(r.nums,data[r.round]);(byRound[r.round]??=[]).push({hits:result.matches||0,rank:result.rank||0});});
+const byRound={};picks.forEach(r=>{const result=match(r.nums,data[r.round]);(byRound[r.round]??=[]).push({hits:result.hits||0,rank:result.rank||0});});
 const points=Object.entries(byRound).map(([round,rows])=>({round:+round,avg:mean(rows.map(x=>x.hits)),five:rows.filter(x=>x.rank>=1&&x.rank<=5).length,total:rows.length})).sort((a,b)=>a.round-b.round);
 const groups=[];for(let i=0;i<points.length;i+=10){const chunk=points.slice(i,i+10),n=chunk.reduce((a,p)=>a+p.total,0),hits=chunk.reduce((a,p)=>a+p.five,0);groups.push({from:chunk[0].round,to:chunk[chunk.length-1].round,avg:mean(chunk.map(p=>p.avg)),rate:n?hits/n*100:0,total:n,five:hits});}
 const width=720,height=220,pad=34,x=i=>pad+(points.length<=1?0:i*(width-2*pad)/(points.length-1)),y=v=>height-pad-(v/6)*(height-2*pad),poly=points.map((p,i)=>`${x(i)},${y(p.avg)}`).join(' ');
@@ -1056,7 +1126,7 @@ const content=tab=='home'?renderHome():tab==='scan'?renderScan():tab==='slip'?re
 return <div>
 <header className="surface border-b line"><div className="max-w-[1248px] mx-auto px-4 md:px-7 h-[86px] flex justify-between items-center gap-3">
 <button type="button" className="flex items-center gap-3 text-left" onClick={()=>navigate('home')} aria-label="끼끼의 픽 홈"><span className="bg-brand rounded-xl w-10 h-10 shrink-0 flex items-center justify-center text-white shadow-md shadow-blue-700/15"><Grid className="w-[21px] h-[21px]" aria-hidden="true"/></span><span><span className="block text-xl font-extrabold tracking-[-.06em]">끼끼의 픽<span className="text-blue-500">.</span></span><span className="block muted text-[10px] mt-0.5 tracking-normal">로또 6/45 데이터 분석</span></span></button>
-<div className="flex items-center gap-2 md:gap-5"><span className="hidden md:flex items-center gap-1.5 text-[11px] muted"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>이 기기에서 분석</span><button type="button" className="w-9 h-9 flex items-center justify-center border line rounded-full muted" onClick={()=>setDark(v=>!v)} aria-label={dark?'밝은 화면으로 전환':'어두운 화면으로 전환'}>{dark?<Sun className="w-4 h-4"/>:<Moon className="w-4 h-4"/>}</button><button type="button" className="btn text-xs" onClick={exportRecords}><Download className="w-3.5 h-3.5" aria-hidden="true"/><span className="hidden sm:inline">기록 내보내기</span><span className="sm:hidden">내보내기</span></button></div></div>
+<div className="flex items-center gap-2 md:gap-5"><button type="button" className="btn text-xs" onClick={()=>authUser?signOut():setAuthOpen(true)}>{authUser?"로그아웃":"회원가입·로그인"}</button><span className="hidden md:flex items-center gap-1.5 text-[11px] muted"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>이 기기에서 분석</span><button type="button" className="w-9 h-9 flex items-center justify-center border line rounded-full muted" onClick={()=>setDark(v=>!v)} aria-label={dark?'밝은 화면으로 전환':'어두운 화면으로 전환'}>{dark?<Sun className="w-4 h-4"/>:<Moon className="w-4 h-4"/>}</button><button type="button" className="btn text-xs" onClick={exportRecords}><Download className="w-3.5 h-3.5" aria-hidden="true"/><span className="hidden sm:inline">기록 내보내기</span><span className="sm:hidden">내보내기</span></button></div></div>
 <nav className="max-w-[1248px] mx-auto px-4 md:px-7 pb-3" aria-label="주요 메뉴"><div className="main-nav-scroll flex flex-wrap items-center gap-1">{NAV.map(({id,label,icon:Icon})=><button type="button" key={id} className={`flex items-center gap-1.5 px-3 xl:px-3.5 py-2.5 rounded-lg text-xs ${tab===id?'tab-active':'muted hover:bg-blue-50/40'}`} aria-current={tab===id?'page':undefined} onClick={()=>navigate(id)}><Icon className="w-[14px] h-[14px]" aria-hidden="true"/>{label}</button>)}</div></nav>
 </header>
 <main className="swipe-main max-w-[1248px] mx-auto px-4 md:px-7 pt-7 md:pt-9 pb-12" onTouchStart={beginSwipe} onTouchEnd={finishSwipe} onTouchCancel={cancelSwipe}>
@@ -1075,6 +1145,18 @@ return <div>
 
 <footer className="mt-10 pt-6 border-t line flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><p className="text-xs font-bold muted">끼끼의 픽<span className="text-blue-400">.</span><span className="font-normal text-[10px] ml-3">숫자를 보는 작은 즐거움</span></p><p className="text-[10px] muted leading-6">모든 단일 조합의 1등 확률은 1 / 8,145,060이에요.<br/>과거 통계는 미래 당첨을 보장하지 않아요. 외부 AI 예측은 사용하지 않아요.</p></footer>
 </main>
+{authOpen&&<div className="fixed inset-0 z-[100] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={e=>{if(e.target===e.currentTarget)setAuthOpen(false);}}>
+<section className="card w-full max-w-md p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+<div className="flex justify-between items-center mb-5"><div><p className="text-[10px] muted">KIKKI'S PICK ACCOUNT</p><h2 id="auth-title" className="text-xl font-bold mt-1">{authMode==='signup'?'회원가입':'로그인'}</h2></div><button type="button" className="muted text-xl" onClick={()=>setAuthOpen(false)} aria-label="닫기">×</button></div>
+<form onSubmit={submitAuth} className="space-y-3">
+<label className="form-label">이메일<input className="field" type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="이메일 주소"/></label>
+<label className="form-label">비밀번호<input className="field" type="password" autoComplete={authMode==='signup'?'new-password':'current-password'} minLength="6" required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="6자 이상"/></label>
+<button className="btn btn-primary w-full" type="submit" disabled={authBusy}>{authBusy?'처리 중…':authMode==='signup'?'이메일로 회원가입':'로그인'}</button>
+</form>
+<div className="flex justify-between items-center mt-4 text-xs"><span className="muted">{authMode==='signup'?'이미 계정이 있나요?':'계정이 없나요?'}</span><button type="button" className="brand-text font-bold" onClick={()=>{setAuthMode(v=>v==='signup'?'login':'signup');setAuthMessage('');}}>{authMode==='signup'?'로그인':'회원가입'}</button></div>
+{authMessage&&<p className="note mt-4" role="status">{authMessage}</p>}
+<p className="note mt-4">로그인하면 기록·조합·회차 데이터가 개인 클라우드에 동기화돼 다른 기기에서도 이어볼 수 있어요. 최초 사용 전 Supabase 저장 테이블 설정이 필요합니다.</p>
+</section></div>}
 {prizeLetter&&<div className="prize-overlay" role="presentation">
 <section className="prize-card" role="dialog" aria-modal="true" aria-labelledby="prize-letter-title">
 <div className="prize-frame" aria-hidden="true"></div>
