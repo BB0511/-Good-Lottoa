@@ -76,6 +76,27 @@ input[type=number]{width:100%}
   .mobile-swipe-hint{display:flex}
 }
 
+
+/* 끼끼의 픽 당첨 편지 */
+.prize-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,15,25,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.prize-card{position:relative;width:min(100%,480px);min-height:560px;max-height:calc(100dvh - 36px);overflow:auto;border:1px solid rgba(222,190,125,.65);border-radius:22px;background:radial-gradient(circle at 50% 0%,#fff8e9,#ead9b8 78%,#d7bd91);color:#50391f;box-shadow:0 28px 90px rgba(0,0,0,.48);padding:clamp(22px,6vw,38px);text-align:center}
+.prize-kicker{font-size:10px;letter-spacing:.24em;font-weight:800;color:#987344}
+.prize-ornament{width:100%;height:1px;background:linear-gradient(90deg,transparent,#b38a4e,transparent);margin:18px 0}
+.prize-envelope{position:relative;margin:34px auto 22px;width:min(100%,330px);height:210px;perspective:900px;filter:drop-shadow(0 14px 16px rgba(83,55,23,.18))}
+.prize-envelope-back{position:absolute;inset:0;border-radius:12px;background:linear-gradient(145deg,#e8d2a8,#c8a875);border:1px solid #b38d58}
+.prize-letter-sheet{position:absolute;left:7%;right:7%;top:8%;height:82%;border-radius:5px;background:linear-gradient(#fffaf0,#f0e2c7);border:1px solid #d6bd91;transform:translateY(0) scaleY(.08);transform-origin:bottom;opacity:.8;transition:transform 4.2s cubic-bezier(.2,.7,.2,1),opacity 1s}
+.prize-envelope.opening .prize-letter-sheet,.prize-envelope.revealed .prize-letter-sheet{transform:translateY(-34px) scaleY(1);opacity:1}
+.prize-envelope-flap{position:absolute;inset:0;background:linear-gradient(145deg,#f1dfbd,#d5b785);clip-path:polygon(0 0,100% 0,50% 58%);transform-origin:top;transition:transform 1.2s ease;backface-visibility:hidden;border-radius:10px}
+.prize-envelope.opening .prize-envelope-flap,.prize-envelope.revealed .prize-envelope-flap{transform:rotateX(180deg)}
+.prize-seal{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#e58b78,#9d2928 70%);border:3px solid #e9bd87;color:#ffe8c4;font-size:23px;box-shadow:0 4px 12px #68402255;transition:opacity .35s}
+.prize-envelope.opening .prize-seal,.prize-envelope.revealed .prize-seal{opacity:0}
+.prize-drum{font-family:Georgia,serif;font-weight:800;font-size:clamp(24px,7vw,36px);letter-spacing:.08em;color:#865d2b;animation:prize-pulse .42s ease-in-out infinite alternate}
+@keyframes prize-pulse{from{transform:scale(.98);opacity:.72}to{transform:scale(1.04);opacity:1}}
+.prize-rank{font-family:Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(54px,15vw,82px);line-height:1.1;color:#9b6c24;text-shadow:0 2px #fff4d8,0 7px 18px #8b612633;animation:prize-pop .7s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes prize-pop{from{opacity:0;transform:translateY(16px) scale(.7)}to{opacity:1;transform:translateY(0) scale(1)}}
+.prize-action{min-height:48px;border-radius:999px;padding:12px 24px;background:linear-gradient(135deg,#8c5d27,#c3944c);color:#fff9ec;font-weight:800;box-shadow:0 8px 18px #75491d33}
+.prize-secondary{border:1px solid #c7aa7c;border-radius:999px;padding:9px 15px;color:#76552d;font-size:12px;font-weight:700}
+@media(prefers-reduced-motion:reduce){.prize-letter-sheet,.prize-envelope-flap,.prize-drum,.prize-rank{transition:none;animation:none}}
 </style>
 <style data-weeai-img>
 img[data-img-query]:not([src]){visibility:hidden}
@@ -319,6 +340,25 @@ games.push({mode,nums:nums.sort((a,b)=>a-b)});rest=rest.slice(13);
 }
 if(!games.length)throw Error('QR에서 게임 번호를 찾지 못했어요. 동행복권 로또 용지의 QR인지 확인해 주세요.');
 return {round,games,raw:text};
+}
+function playPrizeDrumroll(rank){
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+  const ctx=new Ctx();const start=ctx.currentTime+.08;
+  const hitCount=20,duration=4.15;
+  for(let i=0;i<hitCount;i++){
+   const t=start+i*(duration/hitCount)*(1-.28*i/hitCount);
+   const osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type='sine';osc.frequency.setValueAtTime(115-i*2.2,t);osc.frequency.exponentialRampToValueAtTime(48,t+.12);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.22,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+.15);
+   osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.16);
+  }
+  const notes=rank===1?[523.25,659.25,783.99,1046.5,1318.5]:rank===2?[493.88,587.33,739.99,987.77]:rank===3?[440,554.37,659.25,880]:rank===4?[392,493.88,587.33]:[349.23,440,523.25];
+  const fanStart=start+4.9;
+  notes.forEach((hz,i)=>{const t=fanStart+i*.19,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.13,t+.035);g.gain.exponentialRampToValueAtTime(.0001,t+.42);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.44);});
+  ctx.resume().catch(()=>{});
+  setTimeout(()=>ctx.close().catch(()=>{}),7000);
+ }catch(e){/* 기기에서 Web Audio를 지원하지 않으면 애니메이션만 재생 */}
 }
 function rankName(rank){return rank?`${rank}등`:'미당첨';}
 function rankStyle(rank){return rank===1?'bg-gradient-to-r from-fuchsia-500 via-amber-300 to-cyan-400 text-slate-900':rank===2?'bg-red-100 text-red-800':rank===3?'bg-amber-100 text-amber-900':rank===4?'bg-slate-200 text-slate-700':rank===5?'bg-orange-100 text-orange-900':'surface muted';}
@@ -595,6 +635,9 @@ const [buyers,setBuyers,buyerFail]=useStored('kk-engine-buyers',null,v=>v&&typeo
 const [bundle,setBundle,bundleFail]=useStored('kk-engine-bundle',{games:INITIAL_PICKS,kind:'legacy'},v=>{if(!v||!validGames(v.games))throw Error();return v;});
 const [audit,setAudit]=useStored('kk-engine-validation-audit',{},v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{});
 const [tab,setTab]=useState('home'),[period,setPeriod]=useState('50'),[selected,setSelected]=useState(null),[toast,setToast]=useState(null),[settings,setSettings]=useState(false);
+const [letterSeen,setLetterSeen]=useStored('kk-prize-letter-seen',{},v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{});
+const [prizeLetter,setPrizeLetter]=useState(null),[letterStage,setLetterStage]=useState('sealed'),[soundEnabled,setSoundEnabled]=useState(true);
+const letterTimer=useRef(null);
 const [storeDetails,setStoreDetails]=useState([]),[storeAgg,setStoreAgg]=useState({}),[selectedRegion,setSelectedRegion]=useState(''),[selectedShop,setSelectedShop]=useState(null);
 const [compareText,setCompareText]=useState(''),[comparison,setComparison]=useState(null),[compareError,setCompareError]=useState(''),[compareRange,setCompareRange]=useState('all'),[modal,setModal]=useState(null);
 const [pickStrategy,setPickStrategy]=useState('mix'),[condition,setCondition]=useState(DEFAULT_CONDITION),[strategyError,setStrategyError]=useState(''),[strategyName,setStrategyName]=useState('');
@@ -622,6 +665,17 @@ const recordResults=useMemo(()=>{const out={};records.forEach(r=>out[r.id]=recor
 const future=rounds.filter(r=>dateOf(r)>new Date()).length,missing=rounds[0]-rounds[rounds.length-1]+1-rounds.length;
 const currentNav=NAV.find(n=>n.id===tab)||NAV[0];
 useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';},[dark]);
+useEffect(()=>{
+ if(prizeLetter)return;
+ const eligible=records.filter(r=>data[r.round]&&!letterSeen[String(r.round)]&&match(r.nums,data[r.round]).rank);
+ if(!eligible.length)return;
+ eligible.sort((a,b)=>match(a.nums,data[a.round]).rank-match(b.nums,data[b.round]).rank||b.round-a.round);
+ const record=eligible[0],result=match(record.nums,data[record.round]);
+ setPrizeLetter({record,round:record.round,rank:result.rank,result});
+ setLetterStage('sealed');
+},[records,data,letterSeen,prizeLetter]);
+useEffect(()=>()=>{if(letterTimer.current)clearTimeout(letterTimer.current);},[]);
+
 useEffect(()=>{
 if(!scanActive||tab!=='scan')return;
 let stopped=false,detector=null,stream=null;
@@ -975,6 +1029,37 @@ return <div>
 
 <footer className="mt-10 pt-6 border-t line flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><p className="text-xs font-bold muted">끼끼의 픽<span className="text-blue-400">.</span><span className="font-normal text-[10px] ml-3">숫자를 보는 작은 즐거움</span></p><p className="text-[10px] muted leading-6">모든 단일 조합의 1등 확률은 1 / 8,145,060이에요.<br/>과거 통계는 미래 당첨을 보장하지 않아요. 외부 AI 예측은 사용하지 않아요.</p></footer>
 </main>
+{prizeLetter&&<div className="prize-overlay" role="presentation">
+<section className="prize-card" role="dialog" aria-modal="true" aria-labelledby="prize-letter-title">
+<div className="flex justify-between items-center gap-3"><span className="prize-kicker">KIKKI'S PICK · SPECIAL LETTER</span><button type="button" className="prize-secondary" onClick={()=>setSoundEnabled(v=>!v)} aria-label={soundEnabled?'소리 끄기':'소리 켜기'}>{soundEnabled?'♫ 소리 켜짐':'♪ 음소거'}</button></div>
+<div className="prize-ornament"></div>
+<p className="prize-kicker">제 {fmt(prizeLetter.round)}회 추첨 결과</p>
+<h2 id="prize-letter-title" className="text-2xl font-extrabold mt-3" style={{fontFamily:'Georgia,serif',letterSpacing:'.06em'}}>당신에게 도착한 특별한 편지</h2>
+<p className="text-xs mt-2" style={{color:'#8b704d'}}>봉인을 풀고 행운을 확인해 보세요.</p>
+<div className={`prize-envelope ${letterStage}`} aria-label="봉인된 편지가 펼쳐지는 중">
+<div className="prize-envelope-back"></div><div className="prize-letter-sheet"></div><div className="prize-envelope-flap"></div><div className="prize-seal">✦</div>
+</div>
+{letterStage==='sealed'&&<><p className="text-sm font-semibold mb-5">편지를 열면 당첨 결과가 공개됩니다.</p><button type="button" className="prize-action w-full" onClick={()=>{
+ setLetterStage('opening');
+ if(soundEnabled)playPrizeDrumroll(prizeLetter.rank);
+ letterTimer.current=setTimeout(()=>{
+   setLetterStage('revealed');
+   setLetterSeen(old=>({...old,[String(prizeLetter.round)]:true}));
+   if(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){
+     const patterns={1:[350,100,350,100,600],2:[250,90,250,90,400],3:[180,90,180],4:[120,70,120],5:[90,60,90]};
+     try{navigator.vibrate(patterns[prizeLetter.rank]||[150,80,150]);}catch{}
+   }
+ },5000);
+ }}>편지 열기</button></>}
+{letterStage==='opening'&&<div className="py-2"><p className="prize-drum">두구두구두구…</p><p className="text-xs mt-3" style={{color:'#8b704d'}}>잠시만요, 행운을 확인하고 있어요.</p></div>}
+{letterStage==='revealed'&&<div className="fade-in">
+<p className="prize-kicker mb-3">CONGRATULATIONS</p><p className="text-2xl font-extrabold mb-3" style={{fontFamily:'Georgia,serif'}}>축하합니다!</p><div className="prize-rank">{prizeLetter.rank}등</div>
+<div className="prize-ornament"></div><p className="text-sm font-bold">제 {fmt(prizeLetter.round)}회 당첨 결과</p>
+<p className="text-xs mt-2" style={{color:'#8b704d'}}>당첨금액은 공식 회차별 당첨금 데이터 연결 후 표시됩니다.</p>
+<div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" className="prize-action" onClick={()=>{setPrizeLetter(null);setTab('records');}}>내 기록 확인하기</button><button type="button" className="prize-secondary" onClick={()=>setPrizeLetter(null)}>닫기</button></div>
+</div>}
+<p className="text-[10px] mt-7" style={{color:'#a18a68'}}>끼끼의 픽 · 숫자를 보는 작은 즐거움</p>
+</section></div>}
 {toast&&<div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-2.5 text-sm w-max max-w-[calc(100%-32px)] fade-in" role="status"><CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true"/><span>{toast.text}</span>{toast.undo&&<button type="button" className="text-xs underline shrink-0" onClick={()=>{toast.undo();setToast(null);}}>되돌리기</button>}</div>}
 {modal&&<div className="fixed inset-0 bg-slate-950/40 z-40 flex items-center justify-center p-4" onClick={e=>{if(e.target===e.currentTarget)setModal(null);}}>
 <section ref={modalRef} className="card shadow-2xl p-6 md:p-7 w-full max-w-md max-h-[85vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
