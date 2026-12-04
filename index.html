@@ -704,8 +704,9 @@ useEffect(()=>{
     if(Array.isArray(p.experiments))setExperiments(p.experiments);
     if(p.bundle&&Array.isArray(p.bundle.games))setBundle(p.bundle);
     if(typeof p.dark==='boolean')setDark(p.dark);
+    if(p.letterSeen&&typeof p.letterSeen==='object')setLetterSeen(p.letterSeen);
    }else{
-    const payload={data,records,saved,experiments,bundle,dark};
+    const payload={data,records,saved,experiments,bundle,dark,letterSeen};
     const {error:saveError}=await window.kkSupabase.from('user_app_data').upsert({user_id:authUser.id,payload,updated_at:new Date().toISOString()});
     if(saveError)throw saveError;
    }
@@ -722,7 +723,7 @@ useEffect(()=>{
   if(error)setAuthMessage('클라우드 저장에 실패했어요. 네트워크와 Supabase 테이블 권한을 확인해 주세요.');
  },1000);
  return ()=>clearTimeout(timer);
-},[authUser?.id,cloudReady,data,records,saved,experiments,bundle,dark]);
+},[authUser?.id,cloudReady,data,records,saved,experiments,bundle,dark,letterSeen]);
 
 useEffect(()=>{
  if(prizeLetter)return;
