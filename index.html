@@ -806,7 +806,7 @@ function drawCard(){return <section className="card p-5 md:p-7">
 function picksCard(){return <section className="card overflow-hidden"><div className="px-5 pt-6 pb-5 border-b line"><div className="flex justify-between items-center gap-2 mb-2"><h2 className="font-bold flex items-center gap-2 text-base"><Sparkles className="w-[18px] h-[18px] brand-text" aria-hidden="true"/>끼끼의 픽</h2><span className="brand-soft rounded-md px-2 py-1 text-[10px] font-semibold">{bundle.target?`${fmt(bundle.target)}회용`:'저장된 기본 조합'}</span></div><p className="note">다양한 규칙으로 만나는 나만의 여섯 숫자</p></div>
 <div className="p-5 space-y-5">{bundle.games.slice(0,5).map((nums,i)=><div key={i}><div className="flex justify-between mb-2.5"><span className="text-[11px] muted font-semibold">{['가','나','다','라','마'][i]} 조합</span><button type="button" className="text-[11px] brand-text flex gap-1 items-center" onClick={()=>saveNumbers(nums)}><Plus className="w-3 h-3" aria-hidden="true"/>기록</button></div><div className="flex flex-wrap items-center justify-between gap-1">{nums.map(n=><Ball key={n} n={n} small/>)}<button type="button" className="soft rounded-lg px-2 py-2 text-[10px] font-semibold" onClick={()=>setModal({nums,round:current})}>비교</button></div>{reason(nums,i)}</div>)}
 {bundle.games.length>5&&<p className="note">전체 {bundle.games.length}개 조합은 나만의 전략에서 확인할 수 있어요.</p>}
-<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">{strategyControl()}<button type="button" className="btn btn-primary text-xs px-3" disabled={!!busy} onClick={()=>generate(false)}><RefreshCw className="w-3.5 h-3.5" aria-hidden="true"/>새로 뽑기</button></div>
+<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">{strategyControl()}<button type="button" className="btn btn-primary text-xs px-3" disabled={!!busy} onClick={()=>generate(false)}><RefreshCw className="w-3.5 h-3.5" aria-hidden="true"/>새로 뽑기</button></div><button type="button" className="btn w-full text-xs" disabled={!!busy} onClick={()=>saveNumbers(bundle.games,'끼끼의 픽',bundle.target||nextRound)}><Folder className="w-4 h-4" aria-hidden="true"/>이번 회차 픽 전체 기록</button>
 <p className="text-[11px] muted leading-[1.8] border-t line pt-4">어떤 조합이든 당첨 확률은 같아요. 분석 규칙은 조합을 만드는 방법일 뿐 미래 결과를 예측하지 않아요.</p>
 </div></section>;}
 function compareCard(){return <section className="card p-5 md:p-6"><Title icon={Target} title="내 번호 비교"/><p className="note -mt-2 mb-4">선택 회차 비교는 그대로, 원하는 입력 기간의 회차별 결과도 함께 확인해요.</p>
@@ -856,12 +856,33 @@ function renderHome(){return <div className="space-y-5 min-w-0">
 ].map(item=><div className="card p-3.5 md:p-5" key={item.label}><div className="flex justify-between gap-1 mb-3"><p className="muted text-[11px] md:text-xs">{item.label}</p><item.icon className={`w-4 h-4 shrink-0 ${item.color}`} aria-hidden="true"/></div><p className="text-2xl md:text-[29px] font-bold">{item.value}<span className="text-xs font-medium muted ml-1">{item.unit}</span></p><p className="muted text-[10px] mt-2">{item.detail}</p></div>)}</div>
 {renderMap()}
 </div>;}
-function renderSlip(){const list=rounds.slice(rounds.indexOf(current),rounds.indexOf(current)+5);return <div className="space-y-5">
-<div className="flex flex-wrap justify-between items-center gap-3"><p className="note">선택한 회차부터 이전 입력 회차를 최대 5개 표시해요.</p>{roundControl()}</div>
-<div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">{list.map((r,i)=><section className="card p-4" key={r}><h2 className="flex justify-between mb-4"><b className="brand-text">{['가','나','다','라','마'][i]} 용지</b><span className="note">{fmt(r)}회</span></h2><div className="grid grid-cols-7 gap-1">{ALL.map(n=><span key={n} className={`rounded-md text-center py-2 text-[11px] border ${data[r].slice(0,6).includes(n)?'bg-brand border-brand text-white font-bold':data[r][6]===n?'border-dashed border-blue-500 brand-text font-bold':'line muted'}`}>{n}</span>)}</div><p className="mt-4 text-[10px] muted">{dateLabel(r)}</p></section>)}</div>
-<p className="note">파란 채움: 당첨번호 · 점선: 보너스 번호</p>
+function renderSlip(){
+const list=rounds.slice(rounds.indexOf(current),rounds.indexOf(current)+5);
+const columns=Array.from({length:7},(_,col)=>ALL.slice(col*7,(col+1)*7));
+const countTone=count=>count>=5?'rainbow':count===4?'red':count===3?'orange':count===2?'yellow':count===1?'green':'blue';
+return <div className="space-y-5">
+<div className="flex flex-wrap justify-between items-center gap-3"><p className="note">회차를 선택하면 해당 회차부터 이전 회차까지 용지 5장을 확인할 수 있어요.</p>{roundControl()}</div>
+<div className="space-y-4">{list.map((r,i)=>{
+const winning=data[r].slice(0,6),bonus=data[r][6];
+return <section className="card p-4 md:p-5" key={r}>
+<div className="flex flex-wrap justify-between items-center gap-2 mb-4"><h2 className="font-bold brand-text">{fmt(r)}회 용지</h2><span className="note">{dateLabel(r)}</span></div>
+<div className="grid grid-cols-7 gap-1.5 md:gap-2 items-start">
+{columns.map((col,c)=>{
+const hits=col.filter(n=>winning.includes(n)).length,tone=countTone(hits);
+return <div className="min-w-0 flex flex-col items-center gap-1" key={c}>
+<div className="text-[9px] md:text-[10px] font-bold muted mb-1">{c+1}열</div>
+{col.map(n=><span key={n} className={`w-full aspect-square flex items-center justify-center rounded-md text-[10px] md:text-xs border ${winning.includes(n)?'bg-brand border-brand text-white font-extrabold shadow-sm':bonus===n?'border-dashed border-blue-500 brand-text font-bold':'line muted'}`}>{n}</span>)}
+<span className={`w-full mt-1 rounded-md py-1.5 text-center text-[10px] md:text-xs font-extrabold ${tone==='rainbow'?'text-slate-900':tone==='red'?'bg-red-500 text-white':tone==='orange'?'bg-orange-400 text-white':tone==='yellow'?'bg-yellow-300 text-amber-950':tone==='green'?'bg-green-100 text-green-900':'bg-sky-100 text-sky-900'}`} style={tone==='rainbow'?{background:'linear-gradient(110deg,#ff5555,#ffad42,#ffe45b,#8bdc85,#79caff,#b49aff)'}:{}}>{hits}개</span>
+</div>;
+})}
+</div>
+<div className="flex flex-wrap justify-between gap-2 mt-4 pt-3 border-t line"><p className="note">세로 열별 적중 개수 · 보너스 번호는 적중 개수에서 제외</p><p className="text-xs font-bold">총 6개 당첨번호</p></div>
+<div className="flex flex-wrap gap-1.5 mt-2"><span className="note mr-1">당첨번호</span>{winning.map(n=><Ball key={n} n={n} small/>)}<span className="note ml-2">보너스</span><Ball n={bonus} small bonus/></div>
+</section>;
+})}</div>
 <div className="grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-start">{compareCard()}{picksCard()}</div>
-</div>;}
+</div>;
+}
 function renderRank(){const order=[...ALL].sort((a,b)=>stats.c[b]-stats.c[a]||a-b);return <div className="space-y-5"><section className="card p-5 md:p-7"><Title icon={TrendingUp} title="번호별 출현 비율">{periodControl()}</Title><p className="note mb-6">관측된 빈도 순서이며 다음 당첨 가능성의 순위가 아니에요. 실제 표본 {chosen.length}회.</p><div className="grid md:grid-cols-3 gap-x-8">{order.map((n,i)=><div className="flex items-center gap-3 py-3 border-b line" key={n}><span className={`w-5 text-xs ${i<3?'brand-text font-bold':'muted'}`}>{i+1}</span><Ball n={n} small/><div className="flex-1"><div className="flex justify-between text-xs mb-2"><span>{stats.c[n]}회</span><b>{pct(stats.c[n],chosen.length)}</b></div><div className="soft rounded-full h-1.5 overflow-hidden"><div className="h-full rounded-full bg-blue-500/70" style={{width:`${stats.c[n]/Math.max(1,...stats.c)*100}%`}}/></div></div></div>)}</div></section>{renderStats()}</div>;}
 function renderStats(){return <div className="space-y-5"><div className="flex flex-wrap justify-between items-center gap-3"><p className="note">보너스를 제외한 번호의 분포를 분석해요.</p>{periodControl()}</div>
 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[['평균 합계',stats.avg.toFixed(1)],['최소 합계',Math.min(...stats.sums)],['최대 합계',Math.max(...stats.sums)],['합계 표준편차',stats.sd.toFixed(1)]].map(([label,value])=><div className="card p-5" key={label}><p className="note mb-3">{label}</p><b className="text-3xl">{value}</b></div>)}</div>
@@ -906,9 +927,24 @@ return <section className="card p-5 md:p-6"><div className="flex items-center ju
 </section>;
 }
 
+function renderKikkiPickHistory(){
+const picks=records.filter(r=>(r.label||'').trim()==='끼끼의 픽'&&data[r.round]).sort((a,b)=>a.round-b.round);
+if(!picks.length)return <section className="card p-5 md:p-6"><div className="flex justify-between items-center gap-3"><div><p className="text-[10px] muted font-semibold">*끼끼의 픽!*</p><h2 className="font-bold text-base mt-1">끼끼의 픽 기록 분석</h2></div><span className="note">아직 저장된 결과 없음</span></div><p className="note mt-3">회차별 용지의 ‘이번 회차 픽 전체 기록’을 누르면 예측 조합이 저장되고, 해당 회차의 추첨 결과가 입력된 뒤 통계에 반영돼요.</p></section>;
+const byRound={};picks.forEach(r=>{const result=match(r.nums,data[r.round]);(byRound[r.round]??=[]).push({hits:result.matches||0,rank:result.rank||0});});
+const points=Object.entries(byRound).map(([round,rows])=>({round:+round,avg:mean(rows.map(x=>x.hits)),five:rows.filter(x=>x.rank>=1&&x.rank<=5).length,total:rows.length})).sort((a,b)=>a.round-b.round);
+const groups=[];for(let i=0;i<points.length;i+=10){const chunk=points.slice(i,i+10),n=chunk.reduce((a,p)=>a+p.total,0),hits=chunk.reduce((a,p)=>a+p.five,0);groups.push({from:chunk[0].round,to:chunk[chunk.length-1].round,avg:mean(chunk.map(p=>p.avg)),rate:n?hits/n*100:0,total:n,five:hits});}
+const width=720,height=220,pad=34,x=i=>pad+(points.length<=1?0:i*(width-2*pad)/(points.length-1)),y=v=>height-pad-(v/6)*(height-2*pad),poly=points.map((p,i)=>`${x(i)},${y(p.avg)}`).join(' ');
+const wins=points.reduce((a,p)=>a+p.five,0),total=points.reduce((a,p)=>a+p.total,0);
+return <section className="card p-5 md:p-6 space-y-4"><div className="flex justify-between items-start gap-3"><div><p className="text-[10px] muted font-semibold">*끼끼의 픽!*</p><h2 className="font-bold text-base mt-1">10회차 단위 적중 기록</h2></div><span className="note">{total}개 조합</span></div>
+<div className="grid grid-cols-2 gap-3"><div className="soft rounded-xl p-3"><p className="note">5등 이상 적중률</p><b className="text-2xl">{total?(wins/total*100).toFixed(1):'0.0'}%</b></div><div className="soft rounded-xl p-3"><p className="note">조합당 평균 일치 번호</p><b className="text-2xl">{mean(points.map(p=>p.avg)).toFixed(2)} / 6</b></div></div>
+<div className="overflow-x-auto"><svg viewBox="0 0 720 220" role="img" aria-label="회차별 조합당 평균 일치 번호 그래프" className="w-full min-w-[320px]"><line x1={pad} y1={y(0)} x2={width-pad} y2={y(0)} stroke="currentColor" opacity=".25"/>{[0,2,4,6].map(v=><g key={v}><line x1={pad} y1={y(v)} x2={width-pad} y2={y(v)} stroke="currentColor" opacity=".12" strokeDasharray="3 4"/><text x="8" y={y(v)+4} fontSize="11" fill="currentColor">{v}</text></g>)}{points.length>1&&<polyline points={poly} fill="none" stroke="#4779d8" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>}{points.map((p,i)=><g key={p.round}><circle cx={x(i)} cy={y(p.avg)} r="4" fill="#4779d8"/><title>{p.round}회 · 평균 {p.avg.toFixed(2)}개</title></g>)}</svg></div>
+<p className="note">가로축: 추첨 회차 · 세로축: 조합당 평균 일치 번호(0~6개). 그래프는 저장된 끼끼의 픽 중 결과가 입력된 조합만 표시해요.</p>
+<div className="grid sm:grid-cols-2 gap-2">{groups.map(g=><div className="soft rounded-lg p-3" key={g.from}><div className="flex justify-between text-xs font-bold"><span>{g.from}~{g.to}회</span><span>평균 {g.avg.toFixed(2)}개</span></div><div className="flex justify-between mt-2 text-[11px] muted"><span>5등 이상 {g.five}/{g.total}개</span><b className="brand-text">조합 일치율 {g.rate.toFixed(1)}%</b></div></div>)}</div>
+<p className="note">이 비율은 저장된 과거 조합의 사후 결과이며 다음 회차의 당첨 확률을 예측하지 않아요.</p></section>;
+}
 function renderRecords(){
 const visible=records.map((r,i)=>({...r,_index:i})).filter(r=>filter==='all'||(filter==='done'?!!data[r.round]:filter==='wins'?!!recordResults[r.id].rank:!data[r.round])).sort((a,b)=>recordOrder==='saved'?a._index-b._index:recordOrder==='wins'?Number(!!recordResults[b.id].rank)-Number(!!recordResults[a.id].rank)||b.round-a.round||a._index-b._index:b.round-a.round||a._index-b._index);
-return <div className="space-y-5">{renderRecordCalendar()}<section className="card p-5 md:p-6"><Title icon={Plus} title="내 번호 기록하기"/><p className="note mb-4">지정 회차의 결과는 데이터가 입력되면 자동 비교돼요. 저장할 때 전체 입력 {rounds.length}회의 과거 비교 이력도 함께 보관해요.</p>
+return <div className="space-y-5">{renderKikkiPickHistory()}{renderRecordCalendar()}<section className="card p-5 md:p-6"><Title icon={Plus} title="내 번호 기록하기"/><p className="note mb-4">지정 회차의 결과는 데이터가 입력되면 자동 비교돼요. 저장할 때 전체 입력 {rounds.length}회의 과거 비교 이력도 함께 보관해요.</p>
 <form onSubmit={e=>{e.preventDefault();try{const nums=parseNums(recordNums,6),r=recordRound.trim()===''?nextRound:+recordRound;if(!Number.isInteger(r)||r<1||r>99999)throw Error('회차는 1~99,999 사이 정수로 입력해 주세요.');saveNumbers(nums,recordMemo.trim()||'직접 입력',r);setRecordNums('');setRecordMemo('');setRecordError('');}catch(err){setRecordError(err.message);recordRef.current?.focus();}}}>
 <div className="grid sm:grid-cols-[110px_minmax(0,1fr)] lg:grid-cols-[110px_minmax(0,1.5fr)_minmax(0,1fr)_auto] gap-3 items-end">
 <label className="form-label" htmlFor="record-round">기록할 회차<input id="record-round" name="recordRound" className="field" type="number" min="1" max="99999" placeholder={String(nextRound)} value={recordRound} onChange={e=>setRecordRound(e.target.value)}/></label>
@@ -1039,7 +1075,6 @@ return <div>
 
 <footer className="mt-10 pt-6 border-t line flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><p className="text-xs font-bold muted">끼끼의 픽<span className="text-blue-400">.</span><span className="font-normal text-[10px] ml-3">숫자를 보는 작은 즐거움</span></p><p className="text-[10px] muted leading-6">모든 단일 조합의 1등 확률은 1 / 8,145,060이에요.<br/>과거 통계는 미래 당첨을 보장하지 않아요. 외부 AI 예측은 사용하지 않아요.</p></footer>
 </main>
-<button type="button" className="fixed right-4 bottom-24 z-[80] rounded-full px-4 py-3 text-xs font-extrabold shadow-xl border border-amber-300 bg-[#3b2a1b] text-amber-100" onClick={()=>{if(letterTimer.current)clearTimeout(letterTimer.current);setPrizeLetter({round:rounds[0]||0,rank:1,result:{rank:1},record:null,test:true});setLetterStage('sealed');}}>✉ 편지 연출 테스트</button>
 {prizeLetter&&<div className="prize-overlay" role="presentation">
 <section className="prize-card" role="dialog" aria-modal="true" aria-labelledby="prize-letter-title">
 <div className="prize-frame" aria-hidden="true"></div>
