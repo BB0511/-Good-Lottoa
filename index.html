@@ -79,7 +79,17 @@ input[type=number]{width:100%}
 
 /* 끼끼의 픽 당첨 편지 */
 .prize-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,15,25,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.prize-card{position:relative;width:min(100%,480px);min-height:560px;max-height:calc(100dvh - 36px);overflow:auto;border:1px solid rgba(222,190,125,.65);border-radius:22px;background:radial-gradient(circle at 50% 0%,#fff8e9,#ead9b8 78%,#d7bd91);color:#50391f;box-shadow:0 28px 90px rgba(0,0,0,.48);padding:clamp(22px,6vw,38px);text-align:center}
+.prize-card{position:relative;width:min(100%,480px);min-height:560px;max-height:calc(100dvh - 36px);overflow:auto;border:1px solid rgba(222,190,125,.8);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#fffdf5 0%,#f5e8ce 43%,#e8d3ac 78%,#d4b98a 100%);color:#50391f;box-shadow:0 28px 90px rgba(0,0,0,.48),inset 0 0 0 5px rgba(255,250,232,.52),inset 0 0 0 7px rgba(157,112,54,.22);padding:clamp(22px,6vw,38px);text-align:center}
+.prize-card:before,.prize-card:after{content:"❧";position:absolute;top:13px;color:#a77b3e;font-family:Georgia,serif;font-size:34px;line-height:1;opacity:.82}
+.prize-card:before{left:15px;transform:rotate(-35deg)}.prize-card:after{right:15px;transform:scaleX(-1) rotate(-35deg)}
+.prize-frame{position:absolute;inset:15px;border:1px solid rgba(160,119,61,.36);border-radius:14px;pointer-events:none}
+.prize-frame:before,.prize-frame:after{content:"✦";position:absolute;color:#b18a50;font-size:15px;background:#f2e4c8;padding:2px 5px}
+.prize-frame:before{left:-8px;top:-8px}.prize-frame:after{right:-8px;bottom:-8px}
+.prize-royal-seal{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #b28a4e;border-radius:50%;color:#9c7138;font-size:17px;margin:10px auto 2px;box-shadow:0 0 0 3px #ead7b5,0 0 0 4px #b28a4e}
+.prize-rank-panel{position:relative;margin:12px auto 0;padding:18px 12px 16px;max-width:330px;border-top:1px solid #b58c51;border-bottom:1px solid #b58c51;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent)}
+.prize-rank-panel:before,.prize-rank-panel:after{content:"✧";position:absolute;top:50%;transform:translateY(-50%);font-size:21px;color:#ad8246}.prize-rank-panel:before{left:2px}.prize-rank-panel:after{right:2px}
+.prize-rank.rank-first{color:#9b6818;text-shadow:0 1px #fff8df,0 3px #e5c17c,0 9px 24px #8b612655}
+.prize-subtitle{font-family:Georgia,serif;font-style:italic;letter-spacing:.08em;color:#987443}
 .prize-kicker{font-size:10px;letter-spacing:.24em;font-weight:800;color:#987344}
 .prize-ornament{width:100%;height:1px;background:linear-gradient(90deg,transparent,#b38a4e,transparent);margin:18px 0}
 .prize-envelope{position:relative;margin:34px auto 22px;width:min(100%,330px);height:210px;perspective:900px;filter:drop-shadow(0 14px 16px rgba(83,55,23,.18))}
@@ -1031,10 +1041,11 @@ return <div>
 </main>
 {prizeLetter&&<div className="prize-overlay" role="presentation">
 <section className="prize-card" role="dialog" aria-modal="true" aria-labelledby="prize-letter-title">
+<div className="prize-frame" aria-hidden="true"></div>
 <div className="flex justify-between items-center gap-3"><span className="prize-kicker">KIKKI'S PICK · SPECIAL LETTER</span><button type="button" className="prize-secondary" onClick={()=>setSoundEnabled(v=>!v)} aria-label={soundEnabled?'소리 끄기':'소리 켜기'}>{soundEnabled?'♫ 소리 켜짐':'♪ 음소거'}</button></div>
 <div className="prize-ornament"></div>
 <p className="prize-kicker">제 {fmt(prizeLetter.round)}회 추첨 결과</p>
-<h2 id="prize-letter-title" className="text-2xl font-extrabold mt-3" style={{fontFamily:'Georgia,serif',letterSpacing:'.06em'}}>당신에게 도착한 특별한 편지</h2>
+<div className="prize-royal-seal" aria-hidden="true">✦</div><h2 id="prize-letter-title" className="text-2xl font-extrabold mt-2" style={{fontFamily:'Georgia,serif',letterSpacing:'.06em'}}>당신에게 도착한 특별한 편지</h2><p className="prize-subtitle text-[10px] mt-2">A FORTUNE SEALED FOR YOU</p>
 <p className="text-xs mt-2" style={{color:'#8b704d'}}>봉인을 풀고 행운을 확인해 보세요.</p>
 <div className={`prize-envelope ${letterStage}`} aria-label="봉인된 편지가 펼쳐지는 중">
 <div className="prize-envelope-back"></div><div className="prize-letter-sheet"></div><div className="prize-envelope-flap"></div><div className="prize-seal">✦</div>
@@ -1053,8 +1064,8 @@ return <div>
  }}>편지 열기</button></>}
 {letterStage==='opening'&&<div className="py-2"><p className="prize-drum">두구두구두구…</p><p className="text-xs mt-3" style={{color:'#8b704d'}}>잠시만요, 행운을 확인하고 있어요.</p></div>}
 {letterStage==='revealed'&&<div className="fade-in">
-<p className="prize-kicker mb-3">CONGRATULATIONS</p><p className="text-2xl font-extrabold mb-3" style={{fontFamily:'Georgia,serif'}}>축하합니다!</p><div className="prize-rank">{prizeLetter.rank}등</div>
-<div className="prize-ornament"></div><p className="text-sm font-bold">제 {fmt(prizeLetter.round)}회 당첨 결과</p>
+<p className="prize-kicker mb-3">CONGRATULATIONS</p><p className="prize-subtitle text-xs mb-3">THE MOMENT OF FORTUNE</p><p className="text-2xl font-extrabold mb-3" style={{fontFamily:'Georgia,serif',letterSpacing:'.08em'}}>축하합니다!</p><div className="prize-rank-panel"><div className={`prize-rank ${prizeLetter.rank===1?'rank-first':''}`}>{prizeLetter.rank}등</div></div>
+<div className="prize-royal-seal" aria-hidden="true">❦</div><div className="prize-ornament"></div><p className="text-sm font-bold">제 {fmt(prizeLetter.round)}회 당첨 결과</p>
 <p className="text-xs mt-2" style={{color:'#8b704d'}}>당첨금액은 공식 회차별 당첨금 데이터 연결 후 표시됩니다.</p>
 <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" className="prize-action" onClick={()=>{setPrizeLetter(null);setTab('records');}}>내 기록 확인하기</button><button type="button" className="prize-secondary" onClick={()=>setPrizeLetter(null)}>닫기</button></div>
 </div>}
